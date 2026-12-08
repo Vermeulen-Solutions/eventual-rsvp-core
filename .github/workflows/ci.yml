@@ -11,11 +11,11 @@ jobs:
         timezone: [UTC, America/New_York]
     env:
       TZ: ${{ matrix.timezone }}
-      EVENTUAL_HOST_EMDASH: "1.4.0"
-      EVENTUAL_HOST_ADMIN: "1.4.0"
-      EVENTUAL_HOST_BLOCKS: "1.4.0"
-      EVENTUAL_HOST_PLUGIN_TEST: "0.2.11"
-      EVENTUAL_HOST_PLUGIN_CLI: "0.13.5"
+      EVENTUAL_HOST_EMDASH: "1.7.1"
+      EVENTUAL_HOST_ADMIN: "1.7.1"
+      EVENTUAL_HOST_BLOCKS: "1.7.1"
+      EVENTUAL_HOST_PLUGIN_TEST: "0.2.15"
+      EVENTUAL_HOST_PLUGIN_CLI: "0.13.9"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
