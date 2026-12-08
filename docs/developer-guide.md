@@ -67,15 +67,16 @@ What stays behind, and what to do:
 Registrations and Tickets keep much more under their own IDs (registrations, orders, signing keys, payment settings). Read their guides before moving them.
 
 
-Source tooling needs Node 24+. Peer ranges are in [package.json](../package.json); release acceptance uses EmDash/Admin/Block Kit **1.2.0 and 1.4.0**, Astro 7.3.x/7.4.x and React 19. The source `@vermeulen.solutions/eventual/install` lane is tested on 1.2.0, 1.4.0, 1.5.0 and 1.6.0. It refuses only hosts older than 1.2.0; a newer untested host builds with a warning, and an editor adapter that no longer matches the admin build steps aside (with a warning) so EmDash's own editor is used. Registry installs never execute that transform.
+Source tooling needs Node 24+. Peer ranges are in [package.json](../package.json); development and release acceptance use EmDash/Admin/Block Kit **1.7.1** (sandbox runner 0.9.10), with a second CI leg on **1.2.0**, Astro 7.3.x/7.4.x and React 19. The source `@vermeulen.solutions/eventual/install` lane is tested on 1.2.0, 1.4.0, 1.5.0, 1.6.0 and 1.7.1: `npm run test:tooling` fetches each of those published admin and Block Kit builds and checks both editor adapters on it. It refuses only hosts older than 1.2.0; a newer untested host builds with a warning, and an editor adapter that no longer matches the admin build steps aside (with a warning) so EmDash's own editor is used. Registry installs never execute that transform.
 
 | Host | Status | Notes |
 | --- | --- | --- |
 | 1.2.0 | supported, unit-tested | Panel Enter/validation is scoped to the outer content-editor form; Cloudflare cross-isolate plugin mutations can fail. |
 | 1.3.x | supported, untested | Same form/Cloudflare limitations; includes the plugin-storage cursor fix. |
 | 1.4.x | supported, full acceptance | Recommended. Fixes nested Block Kit forms and Cloudflare plugin mutations. |
-| 1.5.x | supported, host-tested | 1.5.0 passes the native-site and plugin integration suites; the admin adapter recognises its editor panel. |
-| 1.6.x | supported, host-tested | 1.6.0 passes the browser acceptance on a fresh site with the sandbox runner 0.9.8; both admin adapters apply to its builds. |
+| 1.5.x | supported, host-tested | 1.5.0 passes the native-site and plugin integration suites; the admin adapter recognises its editor panel. Before the EmDash 1.7 support, the adapter left publish errors untranslated on 1.5. |
+| 1.6.x | supported, host-tested | 1.6.0 passes the browser acceptance on a fresh site with the sandbox runner 0.9.8. Its admin moved the content editor into a separate chunk: before the EmDash 1.7 support the admin adapter stepped aside with a warning, so the editor showed EmDash's own untranslated texts. |
+| 1.7.x | supported, full acceptance | 1.7.1 with the sandbox runner 0.9.10 is the development host: unit, packed-site, cache and browser acceptance. Number inputs accept decimals in the browser; Eventual still refuses a fractional repeat interval or day of month with its own message. |
 | newer | allowed with a warning | Not yet tested. Check the event editor after upgrading. |
 
 ## Public routes

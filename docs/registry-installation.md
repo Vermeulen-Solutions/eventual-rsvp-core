@@ -1,6 +1,6 @@
 # Eventual RSVP – Core 0.19.4
 
-Requires EmDash **>=1.2.0 <2.0.0**; tested on 1.2.0, 1.4.0, 1.5.0 and 1.6.0. **1.4.0 or newer is recommended** for nested forms and Cloudflare plugin mutations, and required for the optional cache integration.
+Requires EmDash **>=1.2.0 <2.0.0**; tested on 1.2.0, 1.4.0, 1.5.0, 1.6.0 and 1.7.1. **1.4.0 or newer is recommended** for nested forms and Cloudflare plugin mutations, and required for the optional cache integration.
 
 In **Plugins → Registry**, find **Eventual RSVP – Core** by **vermeulen.solutions**, review permissions and install or update. Core calls only `cdn.jsdelivr.net`, for the admin's language packs. Agent tools stay off until you expand the plugin under **Plugins** and switch on **Agent access**.
 
