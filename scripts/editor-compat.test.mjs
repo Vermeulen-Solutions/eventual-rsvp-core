@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import {
   patchEmbeddedBlockForms,
   eventualEditorCompatibility,
   patchOrPassThrough,
+  isAdminPresentationModule,
 } from "../astro/editor-compat.mjs";
 
 const legacyFixture = `import { useCallback, useEffect, useMemo, useState } from "react";
@@ -171,4 +173,30 @@ test("unsupported dependency builds are left untouched with a warning instead of
     assert.equal(plugin.transform("different renderer", "C:/site/node_modules/@emdash-cms/blocks/dist/index.js"), null);
   } finally { console.warn = originalWarn; }
   assert.equal(logged.length, 2);
+});
+
+test("the Block Kit form adapter applies to every tested EmDash build", async () => {
+  const { adapterMatrix, hostBuild } = await import("./host-builds.mjs");
+  for (const version of adapterMatrix) {
+    const source = readFileSync(new URL("dist/index.js", pathToFileURL(hostBuild("@emdash-cms/blocks", version) + "/")), "utf8");
+    const patched = patchEmbeddedBlockForms(source);
+    assertCommonPatches(patched);
+    const legacy = region(source, "FormBlockComponent").includes('jsxs("form", {');
+    // Block Kit 1.2/1.3 render a nested <form>; 1.4 replaced it with its own role="group".
+    assert.equal(legacy, version === "1.2.0", version);
+    assert.equal(region(patched, "FormBlockComponent").includes("invalid.reportValidity"), legacy, version);
+    // 1.7 lets number inputs take decimals (step="any"); Eventual's own server checks still
+    // refuse a fractional interval or day of month.
+    assert.equal(source.includes('type: "number",\n\t\tstep: "any",'), version === "1.7.1", version);
+  }
+});
+
+test("an admin build's entry module is skipped when the editor lives in a chunk", () => {
+  const admin = "/site/node_modules/@emdash-cms/admin/dist/";
+  assert.equal(isAdminPresentationModule(admin + "index.js", 'export { a as App } from "./App-CpdiRFzC.js";\nimport { t } from "./App-CpdiRFzC.js";'), false);
+  assert.equal(isAdminPresentationModule(admin + "App-CpdiRFzC.js", "function ContentEditPage() {}"), true);
+  assert.equal(isAdminPresentationModule(admin + "locales-BXI6DeJs.js", "export const x = 1;"), false);
+  // An entry of an unknown shape goes to the adapter, which warns and leaves it alone.
+  assert.equal(isAdminPresentationModule(admin + "index.js", "different admin"), true);
+  assert.equal(isAdminPresentationModule("/site/node_modules/other/dist/index.js", "function ContentEditPage() {}"), false);
 });
