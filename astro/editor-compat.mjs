@@ -147,14 +147,14 @@ export function eventualEditorCompatibility() {
       // the regular transform below; applying both duplicates the admin module.
       return { optimizeDeps: { exclude: ["@emdash-cms/blocks"], rolldownOptions: {plugins:[{name:"eventual-admin-presentation-1.0.1", transform(source,id) {
         if (command !== "serve") return null;
-        if (id.replaceAll("\\", "/").endsWith("/@emdash-cms/admin/dist/index.js")) return patchOrPassThrough(patchEventualPresentation, source, "Eventual's admin presentation adapter");
+        if (isAdminPresentationModule(id.replaceAll("\\", "/").split("?")[0], source)) return patchOrPassThrough(patchEventualPresentation, source, "Eventual's admin presentation adapter");
         return null;
       }}]} } };
     },
     transform(source, id) {
       const path = id.replaceAll("\\", "/").split("?")[0];
-      if (path.endsWith("/@emdash-cms/admin/dist/index.js"))
-        return command === "serve"
+      if (path.includes("/@emdash-cms/admin/dist/"))
+        return command === "serve" || !isAdminPresentationModule(path, source)
           ? null
           : patchOrPassThrough(patchEventualPresentation, source, "Eventual's admin presentation adapter");
       if (
@@ -169,20 +169,37 @@ export function eventualEditorCompatibility() {
   };
 }
 
-/** Presentation adapter for the tested admin build. RPC and receipts stay untouched. */
+/**
+ * Which admin module carries the content editor. Admin 1.2-1.5 ship it in dist/index.js; from
+ * 1.6 that file only re-exports, and the editor lives in a hashed chunk (dist/App-<hash>.js).
+ * Returns true when this module should be patched (a mismatch then warns), false to skip it.
+ */
+export function isAdminPresentationModule(path, source) {
+  if (!/\/@emdash-cms\/admin\/dist\/[^/]+\.js$/.test(path)) return false;
+  if (source.includes("function ContentEditPage() {")) return true;
+  // The entry of a chunked build: nothing to patch here. Any other entry shape is unknown, so it
+  // goes to the adapter, which reports the mismatch.
+  return path.endsWith("/dist/index.js") && !/from "\.\/App-[\w-]+\.js";/.test(source);
+}
+
+/** Replace one required piece of host code; `needles` lists the shapes of each tested build. */
+function replaceRequired(source, needles, replace, what) {
+  for (const needle of [needles].flat()) {
+    const at = source.indexOf(needle);
+    if (at >= 0) return source.slice(0, at) + replace(needle) + source.slice(at + needle.length);
+  }
+  throw new Error("Unsupported " + what + ".");
+}
+
+/**
+ * Presentation adapter for the tested admin builds (1.2.0, 1.4.0, 1.5.0, 1.6.0, 1.7.1). It only
+ * changes what the editor shows for Eventual's own fields; RPC, drafts and receipts stay untouched.
+ * Every edit is required: a build that misses one is left to EmDash (patchOrPassThrough warns).
+ */
 export function patchEventualPresentation(source) {
+  if (!source.includes("function ContentEditPage() {")) throw new Error("Unsupported EmDash admin presentation adapter: no content editor in this module. Use the tested compatibility matrix.");
   const original = 'import { BlockRenderer, isSafePluginPagePath, normalizePluginPagePath } from "@emdash-cms/blocks";';
-  // EmDash 1.5 dropped the unused `reserveHeaderEnd` prop from the panel host; accept both builds.
-  const panelSignatures = [
-    'function SandboxedContentEditorPanel({ pluginId, panelId, title, collection, entryId, locale, versionToken, draftAccess, captureDraft, onDraftResponse, onEntryRefresh, reserveHeaderEnd = false }) {',
-    'function SandboxedContentEditorPanel({ pluginId, panelId, title, collection, entryId, locale, versionToken, draftAccess, captureDraft, onDraftResponse, onEntryRefresh }) {',
-  ];
-  const panel = panelSignatures.find(signature => source.includes(signature)) ?? panelSignatures[0];
-  const fieldLabel = 'return field?.label || slug.charAt(0).toUpperCase() + slug.slice(1);';
-  const preview = 'function EditorDraftPatchPreview({ operations, fields, currentValues, onApply, onClose }) {';
-  const editPage = 'function ContentEditPage() {';
-  if (!source.includes(original) || !source.includes(panel) || !source.includes(fieldLabel) || !source.includes(editPage)) throw new Error("Unsupported EmDash admin presentation adapter. Use the tested compatibility matrix.");
-  let patched=source.replace(original, original.replace("{ BlockRenderer,", "{ BlockRenderer as EventualOriginalBlockRenderer,") + `
+  let patched = replaceRequired(source, original, () => original.replace("{ BlockRenderer,", "{ BlockRenderer as EventualOriginalBlockRenderer,") + `
 import { localizeEventualBlocks, draftSummary as eventualDraftSummary, editorText as eventualEditorText, loadEditorCatalog as eventualLoadCatalog, onEditorCatalog as eventualOnCatalog } from ${JSON.stringify(presentationModule)};
 function BlockRenderer(props) {
  const {locale}=useLocale();
@@ -190,33 +207,32 @@ function BlockRenderer(props) {
  React$1.useEffect(()=>{ const off=eventualOnCatalog(()=>eventualSetCatalogTick(n=>n+1)); eventualLoadCatalog(locale); return off; },[locale]);
  const blocks=React$1.useMemo(()=>localizeEventualBlocks(props.blocks, locale), [props.blocks,locale,eventualCatalogTick]);
  return jsx(EventualOriginalBlockRenderer, {...props,blocks});
-}`)
-    .replace(panel, panel + '\n const {locale: eventualUiLocale}=useLocale();\n if(pluginId === "eventual") title=eventualEditorText(title,eventualUiLocale);')
-    .replace(fieldLabel, 'const label=field?.label || slug.charAt(0).toUpperCase() + slug.slice(1); return field?.options?.eventualEditor ? eventualEditorText(label,i18n.locale) : label;')
-    // ContentEditPage's local i18n is the content configuration, not Lingui.
-    .replace(editPage,editPage+'\n const {locale:eventualPageUiLocale}=useLocale();')
-    .replace('description: error instanceof Error ? error.message : _t4({', 'description: error instanceof Error ? (collectionFields.start?.options?.eventualEditor ? eventualEditorText(error.message,eventualPageUiLocale) : error.message) : _t4({')
-    .replace(preview, preview + '\n const {locale: eventualPreviewLocale}=useLocale(); const eventualPreview=fields.start?.options?.eventualEditor===true;')
-    .replace('function EditorDraftPatchPreview({ operations, fields, currentValues, onApply, onClose }) {\n const {locale: eventualPreviewLocale}=useLocale(); const eventualPreview=fields.start?.options?.eventualEditor===true;\n\tconst { _: _t } = useLingui();', preview + '\n const {locale: eventualPreviewLocale}=useLocale(); const eventualPreview=fields.start?.options?.eventualEditor===true;\n const {_: eventualOriginalT}=useLingui(); const _t=eventualPreview ? message=>eventualEditorText(eventualOriginalT(message), eventualPreviewLocale):eventualOriginalT;')
-    .replace('children: fields[operation.field]?.label ?? operation.field', 'children: eventualPreview ? eventualEditorText(fields[operation.field]?.label ?? operation.field,eventualPreviewLocale) : fields[operation.field]?.label ?? operation.field')
-    .replace('children: summarize(currentValues[operation.field])', 'children: eventualPreview ? eventualDraftSummary(operation.field,currentValues[operation.field],eventualPreviewLocale,currentValues.timezone) : summarize(currentValues[operation.field])')
-    .replace('children: summarize(operation.op === "clear" ? null : operation.value)', 'children: eventualPreview ? eventualDraftSummary(operation.field,operation.op === "clear" ? null : operation.value,eventualPreviewLocale,currentValues.timezone) : summarize(operation.op === "clear" ? null : operation.value)');
-  const editorStart=patched.indexOf('function ContentEditor({'), editorEnd=patched.indexOf('\n//#endregion',editorStart);
-  if(editorStart<0 || editorEnd<0) throw new Error("Unsupported content editor boundary.");
-  const editor=patched.slice(editorStart,editorEnd).replaceAll('jsx(PublishActions, {','jsx(PublishActions, { eventualUi:Object.values(fields).some(field=>field.options?.eventualEditor===true),').replaceAll('jsx(SettingsActionBar, {','jsx(SettingsActionBar, { eventualUi:Object.values(fields).some(field=>field.options?.eventualEditor===true),');
-  patched=patched.slice(0,editorStart)+editor+patched.slice(editorEnd);
-  // Admin 1.2/1.3 use SettingsActionBar; 1.4 removed it. Patch it only when present.
-  const barStart=patched.indexOf('function SettingsActionBar({');
-  if(barStart>=0){
-    const barEnd=patched.indexOf('\nfunction ',barStart+1);
-    if(barEnd<0) throw new Error("Unsupported settings action bar boundary.");
-    patched=patched.slice(0,barStart)+patched.slice(barStart,barEnd).replace('jsx(PublishActions, {','jsx(PublishActions, { eventualUi,')+patched.slice(barEnd);
-    patched=patched.replace('function SettingsActionBar({ collectionLabel,','function SettingsActionBar({ eventualUi=false, collectionLabel,');
-    if(!patched.includes('function SettingsActionBar({ eventualUi=false, collectionLabel,')) throw new Error("Unsupported settings action bar signature.");
-  }
-  // Only Eventual's own prop is prepended, so any host prop list is kept as is (1.5 renamed
-  // \`disabled\` and added \`revisions\`).
-  const publishPattern=/function PublishActions\(\{ collectionLabel, (isNew, [^{}]*?) \}\) \{\r?\n\tconst \{ _: _t4 \} = useLingui\(\);/;
-  if(!publishPattern.test(patched)) throw new Error("Unsupported publish actions signature.");
-  return patched.replace(publishPattern, (_match, props) => `function PublishActions({ eventualUi=false, collectionLabel, ${props} }) {\n const {locale: eventualPublishLocale}=useLocale(); const {_:eventualPublishT}=useLingui(); const _t4=eventualUi ? message=>eventualEditorText(eventualPublishT(message),eventualPublishLocale):eventualPublishT;`);
+}`, "Block Kit import");
+  // 1.5 dropped the unused `reserveHeaderEnd` prop from the panel host.
+  patched = replaceRequired(patched, [
+    'function SandboxedContentEditorPanel({ pluginId, panelId, title, collection, entryId, locale, versionToken, draftAccess, captureDraft, onDraftResponse, onEntryRefresh, reserveHeaderEnd = false }) {',
+    'function SandboxedContentEditorPanel({ pluginId, panelId, title, collection, entryId, locale, versionToken, draftAccess, captureDraft, onDraftResponse, onEntryRefresh }) {',
+  ], panel => panel + '\n const {locale: eventualUiLocale}=useLocale();\n if(pluginId === "eventual") title=eventualEditorText(title,eventualUiLocale);', "plugin panel host");
+  patched = replaceRequired(patched, 'return field?.label || slug.charAt(0).toUpperCase() + slug.slice(1);',
+    () => 'const label=field?.label || slug.charAt(0).toUpperCase() + slug.slice(1); return field?.options?.eventualEditor ? eventualEditorText(label,i18n.locale) : label;', "field label");
+  // Errors the editor page shows (publish, schedule, save) carry Eventual's hook reasons as their
+  // message. ContentEditPage's local i18n is the content configuration, not Lingui; the field
+  // set is read when an error arrives, after the page has rendered.
+  const pageStart = patched.indexOf("function ContentEditPage() {"), pageEnd = patched.indexOf("\n//#endregion", pageStart);
+  if (pageEnd < 0) throw new Error("Unsupported content edit page boundary.");
+  let page = patched.slice(pageStart, pageEnd);
+  const hostError = "error instanceof Error ? error.message :";
+  if (!page.includes('id: "pxQAFW"') || !page.includes(hostError) || !page.includes("collectionFields")) throw new Error("Unsupported content edit page errors.");
+  page = page.replace("function ContentEditPage() {", 'function ContentEditPage() {\n const {locale:eventualPageUiLocale}=useLocale(); const eventualErrorText=message=>collectionFields?.start?.options?.eventualEditor ? eventualEditorText(message,eventualPageUiLocale) : message;')
+    .replaceAll(hostError, "error instanceof Error ? eventualErrorText(error.message) :");
+  patched = patched.slice(0, pageStart) + page + patched.slice(pageEnd);
+  // Draft review: Eventual's labels and readable values; the applied operations stay the host's.
+  const preview = 'function EditorDraftPatchPreview({ operations, fields, currentValues, onApply, onClose }) {';
+  patched = replaceRequired(patched, preview + '\n\tconst { _: _t } = useLingui();', () => preview + '\n const {locale: eventualPreviewLocale}=useLocale(); const eventualPreview=fields.start?.options?.eventualEditor===true;\n const {_: eventualOriginalT}=useLingui(); const _t=eventualPreview ? message=>eventualEditorText(eventualOriginalT(message), eventualPreviewLocale):eventualOriginalT;', "draft review");
+  patched = replaceRequired(patched, 'children: fields[operation.field]?.label ?? operation.field', needle => 'children: eventualPreview ? eventualEditorText(fields[operation.field]?.label ?? operation.field,eventualPreviewLocale) : ' + needle.slice("children: ".length), "draft review label");
+  // 1.7 replaced summarize(value) with describe(value, field).
+  for (const [value, which] of [["currentValues[operation.field]", "before"], ['operation.op === "clear" ? null : operation.value', "after"]])
+    patched = replaceRequired(patched, [`children: summarize(${value})`, `children: describe(${value}, fields[operation.field])`],
+      needle => `children: eventualPreview ? eventualDraftSummary(operation.field,${value},eventualPreviewLocale,currentValues.timezone) : ` + needle.slice("children: ".length), `draft review ${which} value`);
+  return patched;
 }
