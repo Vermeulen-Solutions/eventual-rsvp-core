@@ -19,11 +19,13 @@ for (const file of packed.installedFiles) {
   assert.equal(createHash('sha256').update(readFileSync(join(packed.consumer, 'node_modules/@vermeulen.solutions/eventual', file.path))).digest('hex'), file.sha256, 'Rerun test:package after changing packaged files');
 }
 const work = join(packed.consumer, 'cache-host-' + Date.now());
+const runnerDir = join(packed.consumer, 'node_modules/@emdash-cms/sandbox-workerd');
+const runnerVersion = JSON.parse(readFileSync(join(runnerDir, 'package.json'), 'utf8')).version;
+const astroVersion = JSON.parse(readFileSync(join(packed.consumer, 'node_modules/astro/package.json'), 'utf8')).version;
 // 0.9.6's Windows resolver points at a nonexistent .exe. Patch only this disposable
-// dependency, using workerd's exported platform binary (same local-host workaround).
-if (process.platform === 'win32') {
-  const runnerDir = join(packed.consumer, 'node_modules/@emdash-cms/sandbox-workerd');
-  assert.equal(JSON.parse(readFileSync(join(runnerDir, 'package.json'), 'utf8')).version, '0.9.6');
+// dependency, using workerd's exported platform binary (same local-host workaround). Later
+// runners (0.9.10 with EmDash 1.7.1) resolve the binary that way themselves.
+if (process.platform === 'win32' && runnerVersion === '0.9.6') {
   const original = 'return join(join(createRequire(import.meta.url).resolve("workerd"), "..", ".."), "bin", process.platform === "win32" ? "workerd.exe" : "workerd");';
   const replacement = 'return createRequire(import.meta.url)("workerd").default;';
   const runners = readdirSync(join(runnerDir, 'dist')).filter(name => /^runner-.*\.mjs$/.test(name));
@@ -41,7 +43,7 @@ const rangeFrom = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const rangeThrough = new Date(Date.now() + 180 * 86_400_000).toISOString().slice(0, 10);
 const eventDay = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
 const identity = await getCoreMigrationIdentity();
-assert.equal(identity.emdashVersion, '1.4.0');
+assert.equal(identity.emdashVersion, packed.hostEmdashVersion, 'The packed site must run the EmDash this repository builds the database with.');
 const executor = await createMigrationExecutor({ url: database }, { projectRoot: work, env: {} });
 await executor.execute({ action: 'apply', artifact: { emdashVersion: identity.emdashVersion, migrationSetFingerprint: identity.fingerprint } });
 const db = new Kysely({ dialect: createDialect({ url: 'file:' + database }) });
@@ -230,5 +232,5 @@ try {
     const invalid = await fetch(origin + '/_emdash/api/plugins/eventual/publicEvents?from=invalid&through=2026-12-31');
     assert.equal((await invalid.json()).data.ok, false);
   });
-  writeFileSync(resolve(root, 'reports/public-cache-host.json'), JSON.stringify({ passed: true, emdash: identity.emdashVersion, astro: '7.3.2', runner: '@emdash-cms/sandbox-workerd@0.9.6', packageSha256: packed.sha256, work, checks, hostedCloudflare: 'unverified' }, null, 2) + '\n');
+  writeFileSync(resolve(root, 'reports/public-cache-host.json'), JSON.stringify({ passed: true, emdash: identity.emdashVersion, astro: astroVersion, runner: '@emdash-cms/sandbox-workerd@' + runnerVersion, packageSha256: packed.sha256, work, checks, hostedCloudflare: 'unverified' }, null, 2) + '\n');
 } finally { await stop(); }

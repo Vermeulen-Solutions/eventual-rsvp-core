@@ -3,8 +3,10 @@ import { spawnSync } from "node:child_process";
 import { resolve, join } from "node:path";
 import {createHash} from "node:crypto";
 const root = process.cwd();
-const hostEmdashVersion = process.env.EVENTUAL_HOST_EMDASH_VERSION || "1.4.0";
-const hostSandboxVersion = process.env.EVENTUAL_HOST_SANDBOX_VERSION || "0.9.6";
+// The acceptance host matches the EmDash this repository develops against (the cache and editor
+// checks build its database with that version). 0.9.10 is the sandbox runner for EmDash 1.7.1.
+const hostEmdashVersion = process.env.EVENTUAL_HOST_EMDASH_VERSION || "1.7.1";
+const hostSandboxVersion = process.env.EVENTUAL_HOST_SANDBOX_VERSION || "0.9.10";
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error("Run through npm run test:package.");
 function run(script, args, cwd = root) {

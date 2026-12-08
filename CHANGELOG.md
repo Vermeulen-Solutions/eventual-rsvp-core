@@ -2,6 +2,14 @@
 
 All notable changes to Eventual RSVP – Core (formerly Eventual) are documented here.
 
+## Unreleased
+
+- **EmDash 1.7.1 support; the French editor works again on EmDash 1.6 and later.** EmDash 1.6 moved the admin's content editor out of `dist/index.js` into a separate file, so the source installer's presentation adapter stepped aside with a warning and the event editor showed EmDash's untranslated texts: panel titles, field labels, draft summaries and error messages. The adapter now finds the editor in either layout and is tested on the published admin and Block Kit builds of EmDash 1.2.0, 1.4.0, 1.5.0, 1.6.0 and 1.7.1. Registry installs never ran this adapter and are not affected.
+- **No more partial adapter.** A piece of the editor that no longer matches now makes the adapter step aside with its warning, instead of being skipped without one. This had left publish errors untranslated since EmDash 1.5. Every error on the event's edit page (publish, schedule, save) now shows Eventual's own wording.
+- **zod `^4.6.7`**, the version EmDash 1.7.1 uses. Eventual needs zod only for the type of its MCP tool inputs, which now comes from the installed EmDash, so the type check no longer depends on which zod copy npm picks.
+- Development, CI and the packed-site, cache and browser acceptance run on EmDash 1.7.1 with the sandbox runner 0.9.10; a second CI leg stays on EmDash 1.2.0. The peer range is unchanged: EmDash `>=1.2.0 <2.0.0`.
+- No permission or schema changes, and no new MCP tools.
+
 ## 0.19.4 - 2026-11-26
 
 - **A clearer "not connected" message.** When no event collection is chosen, the feeds and the admin now say "Events are not connected to a content type. Choose one under Event settings." instead of suggesting the switch for events saved inside the plugin.
