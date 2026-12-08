@@ -204,8 +204,10 @@ const migrateToNative = obj({
 
 // EmDash 1.0.1's declaration only lists Zod, but the installed CLI and host
 // also accept JSON Schema. Keep this compatibility assertion at the boundary;
-// these objects do not pretend to implement Zod's safeParse API.
-const mcpInput = (schema: JsonSchema) => schema as unknown as import("zod").ZodType;
+// these objects do not pretend to implement Zod's safeParse API. The type comes from the host's
+// own declaration, so it names the host's Zod copy whichever EmDash release is installed.
+type McpInput = NonNullable<import("emdash/plugin").SandboxedPlugin["mcp"]>["tools"][string]["input"];
+const mcpInput = (schema: JsonSchema) => schema as unknown as McpInput;
 
 export const mcpSchemas = {
 	listEvents, getEvent: eventId, listOccurrences, createEvent: event, updateEvent,
