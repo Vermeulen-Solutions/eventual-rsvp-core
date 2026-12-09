@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest';
-import { createPluginRuntimeTestHost } from '@emdash-cms/plugin-test';
 import { EMPTY_EVENT_DRAFT, type EventRecord, type OrganizerRecord } from '../src/domain/event';
 import { eventToDraft, prepareEventData, duplicateEventDraft } from '../src/domain/event-data';
 import { withScheduleHistory } from '../src/domain/schedule-history';
@@ -7,6 +6,9 @@ import { expandRecurringEvent } from '../src/domain/recurrence';
 import { eventToJsonLd } from '../astro/schema';
 import { formatPublicEvent } from '../src/public-event';
 import { exportBackup, restoreBackup, type ToolResult, type Invoke, type Backup } from '../transfer/index.mjs';
+import { hostsPerTest } from './test-hosts';
+
+const hosts = hostsPerTest();
 
 const stamp = '2026-10-01T00:00:00.000Z';
 function event(id = 'source-1'): EventRecord {
@@ -42,7 +44,7 @@ it('maps structured address and public organizer metadata, omitting empty fields
 });
 
 it('retains legacy organizer management and guards concurrent edits', async () => {
-  const h = await createPluginRuntimeTestHost();
+  const h = await hosts.runtime();
   await h.fixtures.plugin.setting('legacyReads', true);
   try {
     const saved=await h.transport.invokeRoute('mcp/organizers/create',{name:'Association',website:'https://example.com',contactUrl:'https://example.com/contact'});
@@ -63,7 +65,7 @@ it('retains legacy organizer management and guards concurrent edits', async () =
 }, 60000);
 
 it('previews without writes, reports bad rows, and deduplicates concurrent real imports atomically', async () => {
-  const h = await createPluginRuntimeTestHost();
+  const h = await hosts.runtime();
   try {
     const data = event();
     data.published = true;
@@ -91,7 +93,7 @@ it('previews without writes, reports bad rows, and deduplicates concurrent real 
 // took over 70s in run 38537036434. Keep this allowance local to the round trip.
 it('exports and restores related records and recurrence exceptions across fresh hosts', async () => {
   const routes = { exportRecords: 'mcp/transfer/export', previewImport: 'mcp/transfer/preview', importRecords: 'mcp/transfer/import' };
-  const first = await createPluginRuntimeTestHost();
+  const first = await hosts.runtime();
   let backup: Backup;
   try {
     const venue = { id: 'v', name: 'Hall', street: 'Main St', street2: '', locality: 'Geneva', region: '', postalCode: '1200', country: 'CH', createdAt: stamp, updatedAt: stamp };
@@ -104,7 +106,7 @@ it('exports and restores related records and recurrence exceptions across fresh 
     backup = await exportBackup(invoke);
     expect(backup.collections.events[0]?.data).toMatchObject({ exceptions: [{ status: 'cancelled' }], venueId: 'v' });
   } finally { await first.dispose(); }
-  const second = await createPluginRuntimeTestHost();
+  const second = await hosts.runtime();
   try {
     const invoke: Invoke = async (name, input) => await second.transport.invokeRoute(routes[name], input) as ToolResult;
     const preview = await restoreBackup(invoke, backup);

@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from '@emdash-cms/plugin-test';
+import { describe, expect, it, vi } from 'vitest';
 import { handlePublicEvents } from '../src/routes/public-events';
 import { createEventsCollectionBlueprint, createVenuesCollectionBlueprint } from '../src/schema/blueprint';
 import type { EventualContext } from '../src/storage';
+import { hostsPerTest } from './test-hosts';
 
 const range = { from: '2026-01-01', through: '2026-12-31' };
 const eventRow = (index: number) => ({
@@ -112,11 +112,10 @@ describe('publicEvents canonical URL budget', () => {
   });
 });
 
-let host: PluginRuntimeTestHost | undefined;
-afterEach(async () => { await host?.dispose(); host = undefined; });
+const hosts = hostsPerTest();
 describe('publicEvents HTTP response contract', { timeout: 60_000 }, () => {
   it('returns eight linked events by default and normal JSON success for the URL opt-out', async () => {
-    host = await createPluginRuntimeTestHost({ site: { url: 'https://club.example', locale: 'fr' },
+    const host = await hosts.runtime({ site: { url: 'https://club.example', locale: 'fr' },
       i18n: { defaultLocale: 'fr', locales: ['fr', 'en'] } });
     await host.fixtures.collection(createEventsCollectionBlueprint() as any);
     await host.fixtures.collection(createVenuesCollectionBlueprint() as any);

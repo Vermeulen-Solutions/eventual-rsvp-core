@@ -1,20 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  createPluginRuntimeTestHost,
-  type PluginRuntimeTestHost,
-} from "@emdash-cms/plugin-test";
+import { describe, expect, it } from "vitest";
 import type { EventRecord } from "../src/domain/event";
 import { mcpTools, validateMcpInput } from "../src/mcp-schemas";
 import { addDays } from "../src/domain/recurrence";
+import { hostsPerTest } from "./test-hosts";
 
-let host: PluginRuntimeTestHost | undefined;
-afterEach(async () => {
-  await host?.dispose();
-  host = undefined;
-});
+const hosts = hostsPerTest();
 
 async function seed() {
-  host = await createPluginRuntimeTestHost();
+  const host = await hosts.runtime();
   await host.fixtures.plugin.setting('legacyReads', true);
   const event: EventRecord = {
     id: "practice",

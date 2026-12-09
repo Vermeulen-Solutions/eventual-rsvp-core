@@ -1,10 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  createPluginRuntimeTestHost,
-  createPluginTestHost,
-  type PluginTestHost,
-} from "@emdash-cms/plugin-test";
+import { describe, expect, it } from "vitest";
 import plugin from "../src/plugin";
+import { hostsPerTest } from "./test-hosts";
 
 /** UTC instant of a Europe/Paris wall-clock time such as "2026-10-15T18:30". */
 function parisLocalToUtc(local: string): string {
@@ -15,17 +11,13 @@ function parisLocalToUtc(local: string): string {
   const offset = (sign === "+" ? 1 : -1) * (Number(hours) * 60 + Number(minutes));
   return new Date(asUtc.getTime() - offset * 60_000).toISOString();
 }
-let host: PluginTestHost | undefined;
-afterEach(async () => {
-  await host?.dispose();
-  host = undefined;
-});
+const hosts = hostsPerTest();
 // Real workerd/D1 startup plus several policy RPCs exceeds 15s on cold Windows
 // runners. Keep the domain-test deadline unchanged; allow this integration suite
 // a bounded minute without retries or weaker assertions.
 describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
   it("keeps legacy MCP publication and cancellation feeds usable with legacy reads enabled", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     await host.invokeRoute("mcp/settings/update", { defaultTimezone: "UTC", legacyReads: true });
     const created = (await host.invokeRoute("mcp/events/create", {
       title: "Legacy calendar event",
@@ -74,7 +66,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     expect(createEvent.permission).toBe("plugins:manage");
   });
   it("rejects malformed admin interactions and public feed query values", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     await expect(
       host.invokeRoute("admin", {
         type: "form_submit",
@@ -94,7 +86,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     ).resolves.toEqual({ ok: false, error: "INVALID_QUERY" });
   });
   it("rejects a public date range wider than one year", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     await expect(
       host.invokeRoute(
         "publicEvents",
@@ -111,7 +103,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     });
   });
   it("accepts exactly 366 inclusive dates in the public event range", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     await host.invokeRoute("mcp/settings/update", { defaultTimezone: "UTC", legacyReads: true });
     await expect(
       host.invokeRoute(
@@ -130,7 +122,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     });
   });
   it("refuses public feeds when no collection is configured and legacy reads are off", async () => {
-    const runtimeHost = await createPluginRuntimeTestHost();
+    const runtimeHost = await hosts.runtime();
     try {
       const created = (await runtimeHost.transport.invokeRoute("mcp/events/create", {
         title: "Stale legacy record",
@@ -154,7 +146,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     }
   });
   it("validates MCP input and creates an ordinary timezone-aware one-off event", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     await expect(
       host.invokeRoute("mcp/events/create", {
         title: "",
@@ -208,7 +200,7 @@ describe("Eventual compatibility routes", { timeout: 60_000 }, () => {
     expect(invalidZone).toMatchObject({ ok: false, error: "INVALID_EVENT" });
   });
   it("safely manages recurrence exceptions, unpublishing, and assigned venues through MCP", async () => {
-    host = await createPluginTestHost();
+    const host = await hosts.plugin();
     const venueResult = await host.invokeRoute("mcp/venues/create", {
       name: "Clubhouse",
       locality: "Paris",
