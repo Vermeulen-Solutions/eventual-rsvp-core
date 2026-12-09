@@ -10,18 +10,31 @@ import {
 } from "../src/schema/blueprint";
 import { expandEventOccurrences } from "../src/domain/event-expansion";
 let host: PluginRuntimeTestHost | undefined;
+// A test that times out keeps running in the background. Its setup must not hand its host to
+// the next test or keep writing to the D1 database that every host shares.
+let testGeneration = 0;
 afterEach(async () => {
+  testGeneration++;
   await host?.dispose();
   host = undefined;
 });
 async function setup() {
-  host = await createPluginRuntimeTestHost({
+  const generation = testGeneration;
+  const stillCurrent = () => {
+    if (generation !== testGeneration)
+      throw new Error("Runtime host setup finished after its test had ended (timed out); not touching the next test's database");
+  };
+  const created = await createPluginRuntimeTestHost({
     site: { url: "https://audit.example.com", locale: "fr" },
     i18n: { defaultLocale: "fr", locales: ["fr", "en"] },
   });
-  await host.fixtures.collection(createEventsCollectionBlueprint({legacyCompatibility:true}) as any);
-  await host.fixtures.collection(createVenuesCollectionBlueprint({legacyCompatibility:true}) as any);
-  return host;
+  stillCurrent();
+  host = created;
+  await created.fixtures.collection(createEventsCollectionBlueprint({legacyCompatibility:true}) as any);
+  stillCurrent();
+  await created.fixtures.collection(createVenuesCollectionBlueprint({legacyCompatibility:true}) as any);
+  stillCurrent();
+  return created;
 }
 const schedule = {
   title: "Native event",

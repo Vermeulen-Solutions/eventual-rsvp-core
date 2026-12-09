@@ -17,6 +17,16 @@ jobs:
       EVENTUAL_HOST_PLUGIN_TEST: "0.2.15"
       EVENTUAL_HOST_PLUGIN_CLI: "0.13.9"
     steps:
+      # The runtime suites run EmDash on D1, which Miniflare keeps as SQLite files under the
+      # system temp folder. On Windows runners that is the OS disk, where SQLite writes
+      # sometimes block workerd for 10-40 s and push a test past its 60 s timeout. The
+      # runner's work disk has no such stalls and runs `vitest run` about 3x faster.
+      - name: Keep temporary files on the work disk (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
