@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 import { handleCalendarFeed } from "../src/routes/calendar-feed";
 import { createEventsCollectionBlueprint, createOrganizersCollectionBlueprint, createVenuesCollectionBlueprint } from "../src/schema/blueprint";
 import type { EventualContext } from "../src/storage";
 import { memoryKv } from "./native-test-helpers";
+import { hostsPerTest } from "./test-hosts";
 
 // The public feed gives every event a `.ics` link: `calendar?eventId=<id>`. It has to download
 // that event, not the whole calendar.
@@ -79,15 +79,14 @@ describe("calendar download for one event", () => {
 });
 
 describe("calendar route with eventId", { timeout: 60_000 }, () => {
-	let host: PluginRuntimeTestHost | undefined;
-	afterEach(async () => { await host?.dispose(); host = undefined; });
+	const hosts = hostsPerTest();
 
 	it("answers 404 for an unknown event, instead of the whole calendar", async () => {
-		host = await createPluginRuntimeTestHost({ site: { url: "https://club.example", locale: "en" } });
+		const host = await hosts.runtime({ site: { url: "https://club.example", locale: "en" } });
 		await host.fixtures.collection(createEventsCollectionBlueprint() as never);
 		await host.fixtures.collection(createVenuesCollectionBlueprint() as never);
 		await host.fixtures.collection(createOrganizersCollectionBlueprint() as never);
-		const get = (query: string) => host!.actions.routes.request("calendar", { method: "GET", url: "https://club.example/_emdash/api/plugins/eventual/calendar" + query });
+		const get = (query: string) => host.actions.routes.request("calendar", { method: "GET", url: "https://club.example/_emdash/api/plugins/eventual/calendar" + query });
 		expect((await get("")).status).toBe(200);
 		expect((await get("?eventId=nope")).status).toBe(404);
 		expect((await get("?eventId=" + "x".repeat(300))).status).toBe(404);

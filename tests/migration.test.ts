@@ -1,40 +1,21 @@
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  createPluginRuntimeTestHost,
-  type PluginRuntimeTestHost,
-} from "@emdash-cms/plugin-test";
+import { describe, expect, it } from "vitest";
+import type { PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 import {
   createEventsCollectionBlueprint,
   createVenuesCollectionBlueprint,
   createOrganizersCollectionBlueprint,
 } from "../src/schema/blueprint";
 import { expandEventOccurrences } from "../src/domain/event-expansion";
-let host: PluginRuntimeTestHost | undefined;
-// A test that times out keeps running in the background. Its setup must not hand its host to
-// the next test or keep writing to the D1 database that every host shares.
-let testGeneration = 0;
-afterEach(async () => {
-  testGeneration++;
-  await host?.dispose();
-  host = undefined;
-});
+import { hostsPerTest } from "./test-hosts";
+const hosts = hostsPerTest();
 async function setup() {
-  const generation = testGeneration;
-  const stillCurrent = () => {
-    if (generation !== testGeneration)
-      throw new Error("Runtime host setup finished after its test had ended (timed out); not touching the next test's database");
-  };
-  const created = await createPluginRuntimeTestHost({
+  const host = await hosts.runtime({
     site: { url: "https://audit.example.com", locale: "fr" },
     i18n: { defaultLocale: "fr", locales: ["fr", "en"] },
   });
-  stillCurrent();
-  host = created;
-  await created.fixtures.collection(createEventsCollectionBlueprint({legacyCompatibility:true}) as any);
-  stillCurrent();
-  await created.fixtures.collection(createVenuesCollectionBlueprint({legacyCompatibility:true}) as any);
-  stillCurrent();
-  return created;
+  await host.fixtures.collection(createEventsCollectionBlueprint({legacyCompatibility:true}) as any);
+  await host.fixtures.collection(createVenuesCollectionBlueprint({legacyCompatibility:true}) as any);
+  return host;
 }
 const schedule = {
   title: "Native event",

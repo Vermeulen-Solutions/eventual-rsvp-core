@@ -1,15 +1,17 @@
 import { expect, it } from "vitest";
-import { createPluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 import { validateMcpInput, mcpSchemas } from "../src/mcp-schemas";
 import { type EventRecord, EMPTY_EVENT_DRAFT } from "../src/domain/event";
 import { prepareEventData, normalizeEventStatus } from "../src/domain/event-data";
 import { formatCalendarFeed } from "../src/domain/icalendar";
 import { eventToJsonLd, serializeJsonLd } from "../astro/schema";
 import { formatPublicEvent } from "../src/public-event";
+import { hostsPerTest } from "./test-hosts";
+
+const hosts = hostsPerTest();
 // Includes D1 migrations and multiple independent sandbox invocations. Allow
 // hosted Windows runners the same wall-time budget as other runtime workflows.
 it("updates new fields, clears URLs, and normalizes publication transitions through MCP", async () => {
-	const h = await createPluginRuntimeTestHost();
+	const h = await hosts.runtime();
 	await h.fixtures.plugin.setting("legacyReads", true);
 	try {
 		const created = await h.transport.invokeRoute("mcp/events/create", { title: "Meetup", start: "2026-10-10", end: "2026-10-10", allDay: true, recurrence: { frequency: "daily", until: "2026-10-12" } }) as {

@@ -1,15 +1,14 @@
-import {describe,it,expect,afterEach} from 'vitest';
-import {createPluginRuntimeTestHost,type PluginRuntimeTestHost} from '@emdash-cms/plugin-test';
+import {describe,it,expect} from 'vitest';
 import {validateBlockResponse} from '@emdash-cms/blocks/server';
 import {createEventsCollectionBlueprint,createVenuesCollectionBlueprint,createOrganizersCollectionBlueprint} from '../src/schema/blueprint';
 import {saveCollectionBindings,collectionBindings} from '../src/domain/collections';
 import type {EventualContext} from '../src/storage';
+import {hostsPerTest} from './test-hosts';
 
-let h:PluginRuntimeTestHost|undefined;
-afterEach(async()=>{await h?.dispose();h=undefined;});
+const hosts=hostsPerTest();
 const bindings={events:'activities',venues:'locations',organizers:'hosts'};
 async function setup(){
- h=await createPluginRuntimeTestHost({site:{url:'https://audit.example.com',locale:'fr'},i18n:{defaultLocale:'fr',locales:['fr','en']}});
+ const h=await hosts.runtime({site:{url:'https://audit.example.com',locale:'fr'},i18n:{defaultLocale:'fr',locales:['fr','en']}});
  await h.fixtures.collection(createEventsCollectionBlueprint({eventCollection:'activities',venueCollection:'locations',organizerCollection:'hosts',legacyCompatibility:true}) as any);
  await h.fixtures.collection({...createVenuesCollectionBlueprint({legacyCompatibility:true}),slug:'locations'} as any);
  await h.fixtures.collection({...createOrganizersCollectionBlueprint(),slug:'hosts'} as any);
@@ -30,7 +29,7 @@ describe('Configurable native collections',{timeout:60_000},()=>{
    await expect(saveCollectionBindings(ctx,bindings)).rejects.toThrow('translatable');
  });
  it('offers only collections that fit, and says what is missing when none does',async()=>{
-  h=await createPluginRuntimeTestHost({site:{url:'https://audit.example.com',locale:'fr'},i18n:{defaultLocale:'fr',locales:['fr','en']}});
+  const h=await hosts.runtime({site:{url:'https://audit.example.com',locale:'fr'},i18n:{defaultLocale:'fr',locales:['fr','en']}});
   await h.fixtures.collection({slug:'notes',label:'Notes',fields:[{slug:'title',label:'Title',type:'string',translatable:true}]} as any);
   const admin=await h.fixtures.user({email:'fit-admin@example.com',role:'admin',emailVerified:true});
   const options=(page:unknown)=>(page as any).blocks.find((block:any)=>block.type==='form').fields.map((field:any)=>field.options.map((option:any)=>option.value));
@@ -83,7 +82,7 @@ describe('Configurable native collections',{timeout:60_000},()=>{
   expect(rerun.events[0].status).toBe('already_exists');
  });
  it('keeps a clean schema working when saving venues and rescheduling published events',async()=>{
-  h=await createPluginRuntimeTestHost({site:{url:'https://audit.example.com',locale:'fr'}});
+  const h=await hosts.runtime({site:{url:'https://audit.example.com',locale:'fr'}});
   await h.fixtures.collection(createEventsCollectionBlueprint() as any);
   await h.fixtures.collection(createVenuesCollectionBlueprint() as any);
   await h.fixtures.collection(createOrganizersCollectionBlueprint() as any);

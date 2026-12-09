@@ -1,5 +1,4 @@
 import {describe,expect,it} from 'vitest';
-import {createPluginRuntimeTestHost} from '@emdash-cms/plugin-test';
 import {validateBlockResponse} from '@emdash-cms/blocks/server';
 import {localizeResponse} from '../src/ui/localize';
 import {textTranslator} from '@vermeulen.solutions/eventual-locales';
@@ -9,6 +8,8 @@ import nl from '@vermeulen.solutions/eventual-locales/catalogs/core/nl.json';
 const catalogs:Record<string,Record<string,string>>={fr,de,nl};
 const tr=(lang:string)=>textTranslator(catalogs[lang],lang);
 import {putVenueIfUnchanged,type EventualContext} from '../src/storage';
+import {hostsPerTest} from './test-hosts';
+const hosts=hostsPerTest();
 describe('Sandbox native onboarding',{timeout:60_000},()=>{
  it('localizes all recurrence weekday labels without changing stored weekday values',()=>{
  const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -26,7 +27,7 @@ describe('Sandbox native onboarding',{timeout:60_000},()=>{
  expect(await putVenueIfUnchanged(ctx,{...saved,name:'Stale name'},stamp)).toBe(false);
  });
  it('directs an unconfigured site to content types without private writes',async()=>{
- const h=await createPluginRuntimeTestHost({site:{url:'https://audit.example.com',locale:'fr'}});
+ const h=await hosts.runtime({site:{url:'https://audit.example.com',locale:'fr'}});
  try{const user=await h.fixtures.user({email:'onboarding@example.com',role:'editor',emailVerified:true});
  const page=await h.admin.loadPage('/events',{user});expect(validateBlockResponse(page,{}).valid).toBe(true);
  expect(JSON.stringify(page)).toContain('Connect events to a content type');expect(JSON.stringify(page)).not.toContain('save-event');
@@ -35,7 +36,7 @@ describe('Sandbox native onboarding',{timeout:60_000},()=>{
  }finally{await h.dispose();}
  });
  it('lets an administrator switch old plugin events on and off from settings',async()=>{
- const h=await createPluginRuntimeTestHost({site:{url:'https://audit.example.com',locale:'fr'}});
+ const h=await hosts.runtime({site:{url:'https://audit.example.com',locale:'fr'}});
  try{const user=await h.fixtures.user({email:'settings@example.com',role:'admin',emailVerified:true});
  const editor=await h.fixtures.user({email:'editor@example.com',role:'editor',emailVerified:true});
  const before=await h.admin.loadPage('/settings',{user});

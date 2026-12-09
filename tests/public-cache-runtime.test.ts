@@ -1,18 +1,17 @@
-import { afterEach, expect, it } from 'vitest';
-import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from '@emdash-cms/plugin-test';
+import { expect, it } from 'vitest';
 import { createEventsCollectionBlueprint, createVenuesCollectionBlueprint, createOrganizersCollectionBlueprint } from '../src/schema/blueprint';
 import { parsePublicFeed, publicFeedCacheOptions } from '../astro/feed';
+import { hostsPerTest } from './test-hosts';
 
-let host: PluginRuntimeTestHost | undefined;
-afterEach(async () => { await host?.dispose(); host = undefined; });
+const hosts = hostsPerTest();
 it('carries native dependencies through real Worker Loader/PluginBridge, including publication and draft isolation', async () => {
-  host = await createPluginRuntimeTestHost({ site: { url: 'https://synthetic.example', locale: 'en' } });
+  const host = await hosts.runtime({ site: { url: 'https://synthetic.example', locale: 'en' } });
   const options = { eventCollection: 'activities', venueCollection: 'locations', organizerCollection: 'hosts', bindRelations: false };
   for (const blueprint of [createEventsCollectionBlueprint(options), { ...createVenuesCollectionBlueprint(options), slug: 'locations' }, { ...createOrganizersCollectionBlueprint(options), slug: 'hosts' }]) await host.fixtures.collection(blueprint as any);
   await host.fixtures.plugin.setting('collections', { events: 'activities', venues: 'locations', organizers: 'hosts' });
   const url = 'https://synthetic.example/_emdash/api/plugins/eventual/publicEvents?from=2026-01-01&through=2026-12-31&publicUrls=false';
   const read = async () => {
-    const response = await host!.actions.routes.request('publicEvents', { method: 'GET', url });
+    const response = await host.actions.routes.request('publicEvents', { method: 'GET', url });
     expect(response.status).toBe(200);
     return parsePublicFeed(await response.json());
   };
