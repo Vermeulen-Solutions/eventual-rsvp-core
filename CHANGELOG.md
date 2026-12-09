@@ -2,7 +2,7 @@
 
 All notable changes to Eventual RSVP – Core (formerly Eventual) are documented here.
 
-## Unreleased
+## 0.19.5 - 2026-12-09
 
 - **EmDash 1.7.1 support; the French editor works again on EmDash 1.6 and later.** EmDash 1.6 moved the admin's content editor out of `dist/index.js` into a separate file, so the source installer's presentation adapter stepped aside with a warning and the event editor showed EmDash's untranslated texts: panel titles, field labels, draft summaries and error messages. The adapter now finds the editor in either layout and is tested on the published admin and Block Kit builds of EmDash 1.2.0, 1.4.0, 1.5.0, 1.6.0 and 1.7.1. Registry installs never ran this adapter and are not affected.
 - **No more partial adapter.** A piece of the editor that no longer matches now makes the adapter step aside with its warning, instead of being skipped without one. This had left publish errors untranslated since EmDash 1.5. Every error on the event's edit page (publish, schedule, save) now shows Eventual's own wording.

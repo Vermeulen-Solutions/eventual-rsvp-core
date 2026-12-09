@@ -1,6 +1,6 @@
-## 0.19.4
+## 0.19.5
 
-A clearer message when no event collection is chosen, `eventual-schema --help`, and what uninstalling keeps. No permission or schema changes.
+Tested on EmDash 1.7.1. For sites that install the npm helpers, the French event editor works again on EmDash 1.6 and later. No permission or schema changes.
 
 ## 0.19.0
 
@@ -12,6 +12,7 @@ Review fixes: readable descriptions in Google and Outlook links, admin links tha
 
 ## Earlier releases
 
+- **0.19.4:** a clearer message when no event collection is chosen; `eventual-schema --help`; what uninstalling keeps.
 - **0.19.3:** an agent skill for coding agents in the npm package; new screenshots.
 - **0.19.2:** event excerpts read as sentences.
 - **0.19.1:** a registration form lines up with the event's info panel.
