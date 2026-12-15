@@ -4,9 +4,9 @@ import { resolve, join } from "node:path";
 import {createHash} from "node:crypto";
 const root = process.cwd();
 // The acceptance host matches the EmDash this repository develops against (the cache and editor
-// checks build its database with that version). 0.9.10 is the sandbox runner for EmDash 1.7.1.
-const hostEmdashVersion = process.env.EVENTUAL_HOST_EMDASH_VERSION || "1.7.1";
-const hostSandboxVersion = process.env.EVENTUAL_HOST_SANDBOX_VERSION || "0.9.10";
+// checks build its database with that version). 0.9.11 is the sandbox runner for EmDash 1.8.0.
+const hostEmdashVersion = process.env.EVENTUAL_HOST_EMDASH_VERSION || "1.8.0";
+const hostSandboxVersion = process.env.EVENTUAL_HOST_SANDBOX_VERSION || "0.9.11";
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error("Run through npm run test:package.");
 function run(script, args, cwd = root) {
@@ -46,7 +46,7 @@ writeFileSync(
     name: "eventual-package-check",
     private: true,
     type: "module",
-    dependencies: { react: "19.2.4", "react-dom": "19.2.4", emdash: hostEmdashVersion, astro: "7.3.2", "@astrojs/node": "11.1.5", "@astrojs/react": "6.0.5", "@emdash-cms/sandbox-workerd": hostSandboxVersion },
+    dependencies: { react: "19.2.4", "react-dom": "19.2.4", emdash: hostEmdashVersion, astro: "7.5.1", "@astrojs/node": "11.2.0", "@astrojs/react": "7.1.10", "@emdash-cms/sandbox-workerd": hostSandboxVersion },
     overrides: { sharp: "0.35.5", "undici@7.29.0": "7.29.1" },
   }),
 );

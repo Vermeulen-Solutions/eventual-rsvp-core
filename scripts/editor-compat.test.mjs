@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { compareVersions } from "../astro/install.mjs";
 import {
   patchEmbeddedBlockForms,
   eventualEditorCompatibility,
@@ -187,7 +188,7 @@ test("the Block Kit form adapter applies to every tested EmDash build", async ()
     assert.equal(region(patched, "FormBlockComponent").includes("invalid.reportValidity"), legacy, version);
     // 1.7 lets number inputs take decimals (step="any"); Eventual's own server checks still
     // refuse a fractional interval or day of month.
-    assert.equal(source.includes('type: "number",\n\t\tstep: "any",'), version === "1.7.1", version);
+    assert.equal(source.includes('type: "number",\n\t\tstep: "any",'), compareVersions(version, "1.7.0") >= 0, version);
   }
 });
 

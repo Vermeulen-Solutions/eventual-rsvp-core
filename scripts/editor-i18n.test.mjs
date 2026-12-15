@@ -96,7 +96,7 @@ test("each tested admin build has a shape the adapter knows, and a missing piece
   ].join(", ")]));
   assert.deepEqual(shapes, {
     "1.2.0": "panel 1.4, summarize", "1.4.0": "panel 1.4, summarize", "1.5.0": "panel 1.5, summarize",
-    "1.6.0": "panel 1.5, summarize", "1.7.1": "panel 1.5, describe",
+    "1.6.0": "panel 1.5, summarize", "1.7.1": "panel 1.5, describe", "1.8.0": "panel 1.5, describe",
   });
   // 1.5 once lost the translated publish errors without a warning. Each required piece now
   // refuses the build instead, so patchOrPassThrough reports it and EmDash's editor is used.
