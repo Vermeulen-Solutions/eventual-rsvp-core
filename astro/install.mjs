@@ -9,11 +9,11 @@ export { warnOnce };
 
 const require = createRequire(import.meta.url);
 export const testedVersions = Object.freeze({
-  emdash: Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1"]),
-  "@emdash-cms/admin": Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1"]),
-  "@emdash-cms/blocks": Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1"]),
+  emdash: Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1", "1.8.0"]),
+  "@emdash-cms/admin": Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1", "1.8.0"]),
+  "@emdash-cms/blocks": Object.freeze(["1.2.0", "1.4.0", "1.5.0", "1.6.0", "1.7.1", "1.8.0"]),
 });
-export const testedToolchain = Object.freeze({astro:"7.3.x-7.4.x (>=7.3.2 <7.5.0)",vite:"8.3.x",react:"19.x"});
+export const testedToolchain = Object.freeze({astro:"7.3.x-7.5.x (>=7.3.2 <7.6.0)",vite:"8.3.x-8.4.x",react:"19.x"});
 export function installedVersion(name, resolver = require) {
   let directory = dirname(resolver.resolve(name));
   for (;;) {
@@ -48,7 +48,7 @@ export function checkEditorVersions(resolveVersion = installedVersion, warn = wa
   return versions;
 }
 const toolchainMinimum = Object.freeze({ astro: "7.3.2", vite: "8.3.0", react: "19.0.0" });
-const toolchainTested = Object.freeze({ astro: v => /^7.[34]./.test(v), vite: v => /^8.3./.test(v), react: v => /^19./.test(v) });
+const toolchainTested = Object.freeze({ astro: v => /^7\.[345]\./.test(v), vite: v => /^8\.[34]\./.test(v), react: v => /^19\./.test(v) });
 export function checkToolchainVersions(resolveVersion = installedVersion, warn = warnOnce) {
   const versions={};
   for (const [name, range] of Object.entries(testedToolchain)) {

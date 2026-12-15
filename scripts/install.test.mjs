@@ -32,11 +32,11 @@ test("newer untested EmDash and toolchain versions run with a warning instead of
     assert.ok(warnings[0].startsWith(`emdash ${version} has not been tested`));
   }
   const warnings = [];
-  const toolchain = { astro: "7.5.0", vite: "8.4.1", react: "20.0.0" };
+  const toolchain = { astro: "7.6.0", vite: "8.5.0", react: "20.0.0" };
   assert.deepEqual(checkToolchainVersions(name => toolchain[name], message => warnings.push(message)), toolchain);
   assert.equal(warnings.length, 3);
   const quiet = [];
-  checkToolchainVersions(name => ({ astro: "7.4.12", vite: "8.3.2", react: "19.2.0" })[name], message => quiet.push(message));
+  checkToolchainVersions(name => ({ astro: "7.5.1", vite: "8.4.2", react: "19.2.4" })[name], message => quiet.push(message));
   assert.deepEqual(quiet, []);
 });
 

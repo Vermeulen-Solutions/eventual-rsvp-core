@@ -29,6 +29,8 @@ export async function handleSavedSchedulePanel(route: SandboxedRouteContext, ctx
   const result = await computeSchedulePanel({...route,input:{...input,action_id:action,draft:{fields:data}}},ctx);
   if('blocks' in result) return result as BlockResponse;
   const operations = result.effect?.operations;
+  let toast: BlockResponse['toast'];
+  let refresh = false;
   if(operations?.length) {
     const current = await ctx.content!.get(schema.slug, entry.id);
     if(!current || token(current) !== token(entry)) return failure('This event changed. Close and reopen the panel before trying again.');
@@ -38,8 +40,12 @@ export async function handleSavedSchedulePanel(route: SandboxedRouteContext, ctx
       if(!allowed.has(operation.field) || ['title','description','excerpt'].includes(operation.field)) return failure('The event schema needs an administrator to review this field.');
       updates[operation.field]=operation.op === 'clear' ? null : operation.value;
     }
-    await ctx.content!.update!(schema.slug,entry.id,updates);
-    return {blocks:[{type:'context',text:'Schedule saved as an EmDash draft. Publish in the content editor when ready.'}],refresh:true,toast:{message:'Schedule draft saved.',type:'success'}};
+    const updated = await ctx.content!.update!(schema.slug,entry.id,updates);
+    toast = {message:'Schedule draft saved.',type:'success'};
+    refresh = true;
+    if(!updated?.updatedAt || token(updated) !== token(entry)) {
+      return {blocks:[{type:'context',text:'Schedule saved as an EmDash draft. Publish in the content editor when ready.'}],refresh,toast};
+    }
   }
   // Every form/button carries the version it was rendered against. This catches
   // stale dialogs without treating the client's fields as authoritative.
@@ -54,5 +60,5 @@ export async function handleSavedSchedulePanel(route: SandboxedRouteContext, ctx
   const response=await renderCompactSchedule(result.fields,ctx,result.state);
   response.blocks = walk(response.blocks) as BlockResponse['blocks'];
   response.blocks.unshift({type:'context',text:'Save announcement edits first. This panel updates the saved draft. Publish in core. Dates and venue are shared across languages.'});
-  return response;
+  return {...response,...(refresh?{refresh}:{}),...(toast?{toast}:{})};
 }

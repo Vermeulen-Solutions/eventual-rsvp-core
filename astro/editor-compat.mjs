@@ -192,14 +192,17 @@ function replaceRequired(source, needles, replace, what) {
 }
 
 /**
- * Presentation adapter for the tested admin builds (1.2.0, 1.4.0, 1.5.0, 1.6.0, 1.7.1). It only
+ * Presentation adapter for the tested admin builds (1.2.0, 1.4.0, 1.5.0, 1.6.0, 1.7.1, 1.8.0). It only
  * changes what the editor shows for Eventual's own fields; RPC, drafts and receipts stay untouched.
  * Every edit is required: a build that misses one is left to EmDash (patchOrPassThrough warns).
  */
 export function patchEventualPresentation(source) {
   if (!source.includes("function ContentEditPage() {")) throw new Error("Unsupported EmDash admin presentation adapter: no content editor in this module. Use the tested compatibility matrix.");
-  const original = 'import { BlockRenderer, isSafePluginPagePath, normalizePluginPagePath } from "@emdash-cms/blocks";';
-  let patched = replaceRequired(source, original, () => original.replace("{ BlockRenderer,", "{ BlockRenderer as EventualOriginalBlockRenderer,") + `
+  const original = [
+    'import { BlockRenderer, isSafePluginPagePath, normalizePluginPagePath } from "@emdash-cms/blocks";',
+    'import { BlockRenderer, findDarkVariantErrors, isSafePluginPagePath, normalizePluginPagePath } from "@emdash-cms/blocks";',
+  ];
+  let patched = replaceRequired(source, original, needle => needle.replace("{ BlockRenderer,", "{ BlockRenderer as EventualOriginalBlockRenderer,") + `
 import { localizeEventualBlocks, draftSummary as eventualDraftSummary, editorText as eventualEditorText, loadEditorCatalog as eventualLoadCatalog, onEditorCatalog as eventualOnCatalog } from ${JSON.stringify(presentationModule)};
 function BlockRenderer(props) {
  const {locale}=useLocale();
