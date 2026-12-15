@@ -56,16 +56,45 @@ export class FeedError extends Error {
 	}
 }
 
+export interface PublicPluginRuntimeLocals {
+	emdash?: {
+		handlePublicPluginApiRoute?: (
+			pluginId: string,
+			method: string,
+			route: string,
+			request: Request,
+		) => Promise<unknown>;
+		config?: { siteUrl?: string };
+	};
+}
+
+/**
+ * The site's public origin from host locals/config (`siteUrl`, `EMDASH_SITE_URL`,
+ * or `SITE_URL`) when valid HTTP(S), or undefined when none is configured.
+ */
+export function configuredSiteOrigin(locals?: PublicPluginRuntimeLocals | null): string | undefined {
+	const raw = locals?.emdash?.config?.siteUrl
+		|| (typeof process !== "undefined" ? process.env?.EMDASH_SITE_URL || process.env?.SITE_URL : undefined);
+	if (typeof raw !== "string" || !raw.trim()) return undefined;
+	try {
+		const url = new URL(raw.trim());
+		return url.protocol === "http:" || url.protocol === "https:" ? url.origin : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export async function fetchPublicFeed(
 	apiOrigin: string,
 	from: string,
 	through: string,
 	category = "",
-	options: {locale?:string;strict?:boolean;publicUrls?:boolean;pluginId?:string} = {},
+	options: {locale?:string;strict?:boolean;publicUrls?:boolean;pluginId?:string;locals?:PublicPluginRuntimeLocals} = {},
 ): Promise<PublicFeed> {
+	const pluginId = options.pluginId ?? "eventual";
 	let url: URL;
 	try {
-		url = new URL(`/_emdash/api/plugins/${encodeURIComponent(options.pluginId ?? 'eventual')}/publicEvents`, apiOrigin);
+		url = new URL(`/_emdash/api/plugins/${encodeURIComponent(pluginId)}/publicEvents`, apiOrigin);
 	} catch {
 		throw new FeedError("Set EVENTUAL_API_ORIGIN to a reachable HTTP(S) EmDash site.", 502);
 	}
@@ -78,6 +107,26 @@ export async function fetchPublicFeed(
 	if (options.locale) url.searchParams.set('locale',options.locale);
 	if (options.strict !== undefined) url.searchParams.set('strict',String(options.strict));
 	if (options.publicUrls !== undefined) url.searchParams.set('publicUrls',String(options.publicUrls));
+
+	const dispatch = options.locals?.emdash?.handlePublicPluginApiRoute;
+	if (typeof dispatch === "function") {
+		let result: unknown;
+		try {
+			result = await dispatch(pluginId, "GET", "publicEvents", new Request(url, { headers: { accept: "application/json" } }));
+		} catch {
+			throw new FeedError("The Eventual API could not be reached.", 502);
+		}
+		if (result instanceof Response) {
+			if (!result.ok) throw new FeedError(`The Eventual API returned HTTP ${result.status}.`, 502);
+			try {
+				return parsePublicFeed(await result.json());
+			} catch (error) {
+				if (error instanceof FeedError) throw error;
+				throw new FeedError("The Eventual API returned invalid JSON.", 502);
+			}
+		}
+		return parsePublicFeed(result);
+	}
 
 	let response: Response;
 	try {

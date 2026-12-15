@@ -6,7 +6,7 @@
  *   const data = await loadEventBrowser(Astro.url, { pluginId: "r_…", locale: "fr" });
  *   Astro.response.status = data.status;
  */
-import { fetchPublicFeed, serializeJsonLd, eventToJsonLd, type PublicEvent } from "../feed";
+import { configuredSiteOrigin, fetchPublicFeed, serializeJsonLd, eventToJsonLd, type PublicEvent, type PublicPluginRuntimeLocals } from "../feed";
 import { safeWebUrl, type CalendarLinks } from "../event-details";
 import { eventPageUrl } from "../event-list";
 import { buildCalendar, calendarRange, displayDate, eventEndDate, eventStartDate, eventTimeRange, monthDateRange, monthLabel, monthOf, normalizeLocale, normalizeTimeZone, weekdayHeadings, type CalendarCell } from "./grid";
@@ -20,13 +20,15 @@ export * from "./state";
 export * from "./links";
 export { descriptionExcerpt, descriptionHtml } from "./description";
 export { eventPageText, EVENT_PAGES_EN, type EventPageText } from "./i18n";
-export type { PublicEvent } from "../feed";
+export type { PublicEvent, PublicPluginRuntimeLocals } from "../feed";
 
 export interface EventPagesOptions {
 	/** Installed plugin ID: `eventual` for a config install, `r_…` for a Registry install. */
 	pluginId?: string;
 	/** Origin of the EmDash site that serves the feed (default: the page's own). */
 	origin?: string;
+	/** Astro request locals (`Astro.locals`) for in-process feed loading and configured origin lookup. */
+	locals?: PublicPluginRuntimeLocals;
 	/** Page language: texts, dates and the feed's content language (default "en"). */
 	locale?: string;
 	/** Content language for the feed when it differs from `locale` (default: its language part). */
@@ -135,7 +137,7 @@ function resolve(url: URL, options: EventPagesOptions): Resolved {
 		locale,
 		contentLocale: options.contentLocale ?? locale.split("-")[0]!,
 		timeZone: normalizeTimeZone(options.timeZone ?? "UTC"),
-		origin: safeWebUrl(options.origin ?? "") || url.origin,
+		origin: safeWebUrl(options.origin ?? "") || configuredSiteOrigin(options.locals) || url.origin,
 		pluginId: options.pluginId || "eventual",
 		basePath: (options.basePath ?? "/events").replace(/\/+$/, "") || "/events",
 		linkTo: options.linkTo ?? "detail",
@@ -155,6 +157,7 @@ export async function loadEventBrowser(url: URL, options: EventPagesOptions = {}
 			strict: options.strict ?? false,
 			publicUrls: settings.linkTo === "cms",
 			pluginId: settings.pluginId,
+			locals: safeWebUrl(options.origin ?? "") ? undefined : options.locals,
 		});
 		events = feed.events;
 	} catch {
@@ -241,6 +244,7 @@ export async function loadEventDetail(url: URL, id: string | undefined, options:
 			strict: options.strict ?? false,
 			publicUrls: false,
 			pluginId: settings.pluginId,
+			locals: safeWebUrl(options.origin ?? "") ? undefined : options.locals,
 		});
 		return buildEventDetailData(feed.events, id, url, options);
 	} catch {

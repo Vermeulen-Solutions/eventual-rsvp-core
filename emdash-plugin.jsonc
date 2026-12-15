@@ -63,8 +63,8 @@
 			{ "id": "upcoming-events", "title": "Upcoming events", "size": "half" }
 		],
 		"pages": [
-			{ "path": "/events", "label": "Eventual RSVP", "icon": "calendar" },
-			{ "path": "/settings", "label": "Event settings", "icon": "settings" }
+			{ "path": "/events", "label": "Eventual RSVP", "icon": "calendar", "group": "Eventual RSVP" },
+			{ "path": "/settings", "label": "Event settings", "icon": "settings", "group": "Eventual RSVP" }
 		],
 		"editorPanels": [
 			{

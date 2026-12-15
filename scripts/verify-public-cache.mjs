@@ -134,6 +134,8 @@ try {
   start([join(work, 'start-dev.mjs')]);
   const setup = await ready('/_emdash/api/setup/dev-bypass?content=0&token=1');
   authCookie = setup.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  const sessionCookie = /(?:^|;\s*)astro-session=([^;]+)/.exec(authCookie)?.[1];
+  if (sessionCookie && !/(?:^|;\s*)__Host-astro-session=/.test(authCookie)) authCookie += `; __Host-astro-session=${sessionCookie}`;
   token = (await setup.json()).data.token;
   assert(token);
   assert(authCookie);
