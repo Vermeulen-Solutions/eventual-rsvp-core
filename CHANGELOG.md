@@ -2,6 +2,15 @@
 
 All notable changes to Eventual RSVP – Core (formerly Eventual) are documented here.
 
+## 0.19.6 - 2026-12-15
+
+- **EmDash 1.8.0 support.** Updated `@emdash-cms/admin` and `@emdash-cms/blocks` editor compatibility adapters (`astro/editor-compat.mjs`, `astro/install.mjs`) to handle the EmDash 1.8.0 block import (`findDarkVariantErrors`), Astro 7.5.x, and Vite 8.4.x.
+- **Schedule panel reload after no-op updates.** In `src/native/saved-panel.ts`, when `ctx.content.update()` leaves `updatedAt` and `draftRevisionId` unchanged (as EmDash 1.8.0 does when normalized values match the existing draft), render the full compact schedule panel immediately with `refresh: true` and the save toast instead of waiting for a revision reload.
+- **Admin sidebar grouping.** Both Eventual RSVP – Core pages (`Eventual RSVP`, `Event settings`) now declare `"group": "Eventual RSVP"` so EmDash 1.8+ places them in the shared collapsible Eventual RSVP sidebar folder alongside Registrations and Tickets.
+- **In-process event feed loading and trusted origin resolution.** `EventPagesOptions` (`loadEventBrowser`, `loadEventDetail` in `astro/events/index.ts`) and `fetchPublicFeed` (`astro/feed.ts`) now accept optional `locals` (`Astro.locals`) to dispatch `publicEvents` in-process via `locals.emdash.handlePublicPluginApiRoute` when no remote `origin` is given, and resolve configured origins via `locals.emdash.config.siteUrl` / environment variables without requiring HTTP loopback fetches.
+- **Forward-looking session cookie check.** `scripts/verify-public-cache.mjs` handles `__Host-astro-session` in addition to `astro-session` when verifying authenticated cache bypass.
+- No permission, schema, or MCP tool changes.
+
 ## 0.19.5 - 2026-12-09
 
 - **EmDash 1.7.1 support; the French editor works again on EmDash 1.6 and later.** EmDash 1.6 moved the admin's content editor out of `dist/index.js` into a separate file, so the source installer's presentation adapter stepped aside with a warning and the event editor showed EmDash's untranslated texts: panel titles, field labels, draft summaries and error messages. The adapter now finds the editor in either layout and is tested on the published admin and Block Kit builds of EmDash 1.2.0, 1.4.0, 1.5.0, 1.6.0 and 1.7.1. Registry installs never ran this adapter and are not affected.

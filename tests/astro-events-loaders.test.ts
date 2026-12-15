@@ -80,6 +80,53 @@ describe("events page data", () => {
 		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
 		expect((await loadEventBrowser(page(), { now })).status).toBe(502);
 	});
+
+	it("dispatches in-process via locals without network fetch and resolves configured siteUrl", async () => {
+		const fetchSpy = vi.fn();
+		vi.stubGlobal("fetch", fetchSpy);
+		const calls: Array<{ pluginId: string; method: string; route: string; url: string }> = [];
+		const locals = {
+			emdash: {
+				config: { siteUrl: "https://events.club.example/subpath" },
+				handlePublicPluginApiRoute: async (pluginId: string, method: string, route: string, request: Request) => {
+					calls.push({ pluginId, method, route, url: request.url });
+					return { success: true, data: { ok: true, from: "2026-11-01", through: "2026-11-30", events } };
+				},
+			},
+		};
+		const data = await loadEventBrowser(new URL("http://127.0.0.1:4321/events?month=2026-11"), { now, pluginId: "r_abc123", locals });
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(calls).toHaveLength(1);
+		expect(calls[0]!.pluginId).toBe("r_abc123");
+		expect(calls[0]!.url).toBe("https://events.club.example/_emdash/api/plugins/r_abc123/publicEvents?from=2026-11-01&through=2026-11-30&locale=en&strict=false&publicUrls=false");
+		expect(data.origin).toBe("https://events.club.example/");
+		expect(data.status).toBe(200);
+		expect(data.subscriptionUrl).toBe("webcal://events.club.example/_emdash/api/plugins/r_abc123/calendar");
+
+		const responseLocals = {
+			emdash: {
+				handlePublicPluginApiRoute: async () =>
+					new Response(JSON.stringify({ success: true, data: { ok: true, from: "2026-11-01", through: "2026-11-30", events } }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					}),
+			},
+		};
+		const fromResponse = await loadEventDetail(page("/autumn-meetup"), "autumn-meetup", { now, locals: responseLocals });
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(fromResponse.status).toBe(200);
+		expect(fromResponse.event?.id).toBe("evt-1");
+
+		fetchSpy.mockResolvedValueOnce(
+			new Response(JSON.stringify({ success: true, data: { ok: true, from: "2026-11-01", through: "2026-11-30", events } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			}),
+		);
+		const remote = await loadEventBrowser(page("?month=2026-11"), { now, origin: "https://remote.example", locals });
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+		expect(remote.origin).toBe("https://remote.example/");
+	});
 });
 
 describe("event detail data", () => {
